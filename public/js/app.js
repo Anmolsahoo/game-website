@@ -1,5 +1,6 @@
 import { casinoAudio } from './audio.js';
 import { DIGIT_COLORS, SpinWheelCanvas } from './wheel.js';
+import { localBackend } from './localBackend.js';
 
 const BOARD_DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
 
@@ -16,6 +17,7 @@ const state = {
   sse: null,
   tickets: [],
   ledger: [],
+  useLocalFallback: false,
 };
 
 function createEmptyBets() {
@@ -59,12 +61,49 @@ const wheel = new SpinWheelCanvas(
   document.getElementById('wheel-center-num')
 );
 
+async function detectBackendMode() {
+  if (window.location.protocol === 'file:') {
+    state.useLocalFallback = true;
+    return;
+  }
+  try {
+    const res = await fetch('/api/health', { cache: 'no-store' });
+    if (!res.ok) {
+      state.useLocalFallback = true;
+      return;
+    }
+    const data = await res.json().catch(() => null);
+    state.useLocalFallback = !(data && data.ok === true);
+  } catch {
+    state.useLocalFallback = true;
+  }
+}
+
 async function api(url, options = {}) {
+  if (state.useLocalFallback) {
+    return localBackend.handleRequest(url, options, state.token);
+  }
+
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
   if (state.token) {
     headers.Authorization = `Bearer ${state.token}`;
   }
-  const res = await fetch(url, { ...options, headers });
+
+  let res;
+  try {
+    res = await fetch(url, { ...options, headers });
+  } catch {
+    state.useLocalFallback = true;
+    return localBackend.handleRequest(url, options, state.token);
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
+  if (!isJson && (res.status === 404 || res.status === 405)) {
+    state.useLocalFallback = true;
+    return localBackend.handleRequest(url, options, state.token);
+  }
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || `Request failed (${res.status})`);
@@ -342,28 +381,23 @@ function connectSSE() {
     state.sse = null;
   }
   if (!state.token) return;
-  const es = new EventSource(`/api/stream?token=${encodeURIComponent(state.token)}`);
-  state.sse = es;
 
-  es.addEventListener('init', (ev) => {
-    const gs = JSON.parse(ev.data);
+  const onInit = (gs) => {
     renderTimerAndHud(gs);
     renderHistory(gs.history);
     if (gs.lastResult) {
       wheel.snapToDigit(gs.lastResult.winningNumber);
     }
     el.hudWinAmt.textContent = String(gs.lastWin || 0);
-  });
+  };
 
-  es.addEventListener('tick', (ev) => {
-    const t = JSON.parse(ev.data);
+  const onTick = (t) => {
     if (!state.gameState) state.gameState = {};
     Object.assign(state.gameState, t);
     renderTimerAndHud(state.gameState);
-  });
+  };
 
-  es.addEventListener('draw_result', async (ev) => {
-    const payload = JSON.parse(ev.data);
+  const onDrawResult = async (payload) => {
     const winNum = payload.result.winningNumber;
     setBanner(`No more bets! Spinning for Draw #${payload.result.gameId}...`, 'warn');
     casinoAudio.speak('No more bets');
@@ -384,16 +418,14 @@ function connectSSE() {
       casinoAudio.playChime();
       setBanner(`Draw #${payload.result.gameId} Result: ${winNum}`);
     }
-  });
+  };
 
-  es.addEventListener('round_started', async (ev) => {
-    const gs = JSON.parse(ev.data);
+  const onRoundStarted = async (gs) => {
     renderTimerAndHud(gs);
     renderBetBoard();
     setBanner('Place your chips');
     casinoAudio.speak('Place your chips');
 
-    // Auto Bet support if user enabled Auto Bet and has previousBets
     if (state.user?.settings?.autoBet && state.previousBets) {
       const hasAny = Object.values(state.previousBets).some((v) => v > 0);
       if (hasAny) {
@@ -402,7 +434,26 @@ function connectSSE() {
         await submitBet(1, true);
       }
     }
-  });
+  };
+
+  if (state.useLocalFallback) {
+    const unsub = localBackend.subscribe(state.user?.retailerCode || null, (event, payload) => {
+      if (event === 'init') onInit(payload);
+      if (event === 'tick') onTick(payload);
+      if (event === 'draw_result') onDrawResult(payload);
+      if (event === 'round_started') onRoundStarted(payload);
+    });
+    state.sse = { close: unsub };
+    return;
+  }
+
+  const es = new EventSource(`/api/stream?token=${encodeURIComponent(state.token)}`);
+  state.sse = es;
+
+  es.addEventListener('init', (ev) => onInit(JSON.parse(ev.data)));
+  es.addEventListener('tick', (ev) => onTick(JSON.parse(ev.data)));
+  es.addEventListener('draw_result', (ev) => onDrawResult(JSON.parse(ev.data)));
+  es.addEventListener('round_started', (ev) => onRoundStarted(JSON.parse(ev.data)));
 }
 
 async function submitBet(advanceDraws = 1, isAutoBet = false) {
@@ -1044,6 +1095,7 @@ function positionTutorialStep() {
 
 async function bootstrap() {
   wireEvents();
+  await detectBackendMode();
   if (state.token) {
     try {
       const me = await api('/api/auth/me');

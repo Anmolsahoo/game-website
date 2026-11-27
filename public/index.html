@@ -148,6 +148,7 @@
       </div>
 
       <div class="top-actions">
+        <button type="button" id="btn-guide" class="circle-icon green" title="How to Play Guide">👆</button>
         <button type="button" id="btn-sound-quick" class="circle-icon blue" title="Toggle Sound">🔊</button>
         <button type="button" id="btn-settings" class="circle-icon orange" title="Terminal Settings">⚙</button>
         <button type="button" id="btn-fullscreen" class="circle-icon yellow" title="Fullscreen">⛶</button>
@@ -530,6 +531,39 @@
       <div class="receipt-actions">
         <button type="button" id="btn-print-receipt" class="ctrl-btn bet-btn">Print Receipt</button>
         <button type="button" class="ctrl-btn" data-close-modal="modal-receipt">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Hand-Guided Tutorial Overlay -->
+  <div id="tutorial-overlay" class="tutorial-overlay hidden" role="dialog" aria-label="How to Play Tutorial">
+    <div id="tutorial-spotlight" class="tutorial-spotlight"></div>
+
+    <div id="tutorial-hand" class="tutorial-hand" aria-hidden="true">
+      <div class="hand-ripple"></div>
+      <svg class="hand-svg" viewBox="0 0 64 64" width="58" height="58">
+        <path d="M27 6c-3.3 0-6 2.7-6 6v19.5l-3.6-2.8c-2.6-2-6.3-1.4-8.1 1.3-1.5 2.2-1.1 5.2.9 6.9l12.2 10.6c2.6 2.3 5.9 3.5 9.4 3.5H41c7.2 0 13-5.8 13-13V28c0-2.8-2.2-5-5-5-1.1 0-2.1.4-3 1 0-2.8-2.2-5-5-5-1.1 0-2.1.4-3 1 0-2.8-2.2-5-5-5-1 0-2 .3-2.8.9V12c0-3.3-2.7-6-6-6z" fill="#ffffff" stroke="#b45309" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="24" y="51" width="23" height="8" rx="3" fill="#ffd85b" stroke="#92400e" stroke-width="2.5"/>
+      </svg>
+    </div>
+
+    <div id="tutorial-card" class="tutorial-card">
+      <div class="tutorial-card-head">
+        <span id="tut-step-badge" class="tut-step-badge">STEP 1 OF 6</span>
+        <div id="tut-dots" class="tut-dots"></div>
+      </div>
+      <h3 id="tut-title" class="tut-title">Select Your Chip</h3>
+      <p id="tut-desc" class="tut-desc"></p>
+      <div class="tutorial-card-foot">
+        <label class="tut-skip-future">
+          <input type="checkbox" id="tut-dont-show" />
+          <span>Don't show on next login</span>
+        </label>
+        <div class="tut-btns">
+          <button type="button" id="tut-skip-btn" class="tut-btn tut-ghost">Skip</button>
+          <button type="button" id="tut-prev-btn" class="tut-btn tut-secondary">← Back</button>
+          <button type="button" id="tut-next-btn" class="tut-btn tut-primary">Next →</button>
+        </div>
       </div>
     </div>
   </div>

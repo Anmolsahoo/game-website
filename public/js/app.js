@@ -592,7 +592,7 @@ function closeModal(id) {
   document.getElementById(id).classList.add('hidden');
 }
 
-function enterGameScreen(user, bonusAwarded = 0) {
+function enterGameScreen(user, bonusAwarded = 0, options = {}) {
   state.user = user;
   el.loginScreen.classList.add('hidden');
   el.gameScreen.classList.remove('hidden');
@@ -605,6 +605,9 @@ function enterGameScreen(user, bonusAwarded = 0) {
     setBanner(`Welcome ${user.retailerCode}! +${bonusAwarded} Free Login Chips added!`);
   } else {
     setBanner('Place your chips');
+  }
+  if (options.isFreshLogin && localStorage.getItem('pgc_skip_tutorial') !== '1') {
+    requestAnimationFrame(() => startTutorial(0));
   }
 }
 
@@ -664,7 +667,7 @@ function wireEvents() {
       } else {
         sessionStorage.setItem('pgc_token', data.token);
       }
-      enterGameScreen(data.user, data.bonusAwarded || 0);
+      enterGameScreen(data.user, data.bonusAwarded || 0, { isFreshLogin: true });
     } catch (err) {
       el.authStatusMsg.textContent = err.message;
       el.authStatusMsg.classList.add('error');
@@ -728,6 +731,7 @@ function wireEvents() {
   document.getElementById('btn-bet').addEventListener('click', () => submitBet(1));
   document.getElementById('btn-advance').addEventListener('click', openAdvanceModal);
   document.getElementById('btn-info').addEventListener('click', () => openModal('modal-info'));
+  document.getElementById('btn-guide').addEventListener('click', () => startTutorial(0));
   document.getElementById('btn-settings').addEventListener('click', () => openModal('modal-settings'));
   document.getElementById('btn-open-ledger').addEventListener('click', () => switchView('casino'));
 
@@ -853,6 +857,13 @@ function wireEvents() {
 
   // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
+    const tutOverlay = document.getElementById('tutorial-overlay');
+    if (tutOverlay && !tutOverlay.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeTutorial();
+      if (e.key === 'ArrowRight') nextTutorialStep();
+      if (e.key === 'ArrowLeft') prevTutorialStep();
+      return;
+    }
     if (el.gameScreen.classList.contains('hidden')) return;
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
     if (/^[0-9]$/.test(e.key)) {
@@ -867,6 +878,168 @@ function wireEvents() {
       document.getElementById('btn-bet').click();
     }
   });
+
+  // Tutorial modal buttons
+  document.getElementById('tut-skip-btn').addEventListener('click', closeTutorial);
+  document.getElementById('tut-prev-btn').addEventListener('click', prevTutorialStep);
+  document.getElementById('tut-next-btn').addEventListener('click', nextTutorialStep);
+  document.getElementById('tutorial-overlay').addEventListener('click', (e) => {
+    if (e.target.id === 'tutorial-overlay') nextTutorialStep();
+  });
+  window.addEventListener('resize', () => {
+    if (tutorialState.active) positionTutorialStep();
+  });
+}
+
+// ==================== STEP-BY-STEP HAND TUTORIAL ====================
+const TUTORIAL_STEPS = [
+  {
+    selector: '#chips-rack',
+    title: 'Choose Your Chip',
+    desc: 'Tap any chip (1, 2, 5, 10, 20, 50, 100, or 500) to select your stake amount per tap.',
+    handAnchor: 'center',
+  },
+  {
+    selector: '#bet-board',
+    title: 'Place Chips on Numbers (1–0)',
+    desc: 'Tap any number card from 1 to 0 to place chips. Right-click a card to remove chips.',
+    handAnchor: 'center',
+  },
+  {
+    selector: '.action-buttons',
+    title: 'Quick Controls & Advance Draw',
+    desc: 'Use DOUBLE to 2× your board, REPEAT for your last bet, CLEAR to reset, or ADVANCE to enter 2–20 upcoming draws.',
+    handAnchor: 'left',
+  },
+  {
+    selector: '#btn-bet',
+    title: 'Submit & Lock Your Bet',
+    desc: 'Click BET before the last 5 seconds lock window to confirm your numbers and generate your Ticket No.',
+    handAnchor: 'center',
+  },
+  {
+    selector: '.center-panel',
+    title: 'Watch the Timer & Spin Wheel',
+    desc: 'Every 2 minutes when the timer hits 00:00, the wheel spins to a winning digit (0–9) and pays 9× straight!',
+    handAnchor: 'bottom',
+  },
+  {
+    selector: '.claim-group',
+    title: 'Claim Wins & Switch Games',
+    desc: 'With Auto Claim ON, wins credit automatically. When OFF, enter your Ticket No here and click CLAIM! Switch to Andar Bahar or Golden Casino Ledger anytime.',
+    handAnchor: 'center',
+  },
+];
+
+const tutorialState = { active: false, index: 0 };
+
+function startTutorial(stepIndex = 0) {
+  switchView('spin2win');
+  tutorialState.active = true;
+  tutorialState.index = stepIndex;
+  document.getElementById('tut-dont-show').checked = localStorage.getItem('pgc_skip_tutorial') === '1';
+  document.getElementById('tutorial-overlay').classList.remove('hidden');
+  renderTutorialDots();
+  positionTutorialStep();
+}
+
+function closeTutorial() {
+  tutorialState.active = false;
+  if (document.getElementById('tut-dont-show').checked) {
+    localStorage.setItem('pgc_skip_tutorial', '1');
+  } else {
+    localStorage.removeItem('pgc_skip_tutorial');
+  }
+  document.getElementById('tutorial-overlay').classList.add('hidden');
+}
+
+function nextTutorialStep() {
+  if (tutorialState.index >= TUTORIAL_STEPS.length - 1) {
+    closeTutorial();
+    casinoAudio.playWin();
+    setBanner('You are ready! Place your chips to play!');
+    return;
+  }
+  tutorialState.index += 1;
+  casinoAudio.playChip();
+  positionTutorialStep();
+}
+
+function prevTutorialStep() {
+  if (tutorialState.index <= 0) return;
+  tutorialState.index -= 1;
+  casinoAudio.playChip();
+  positionTutorialStep();
+}
+
+function renderTutorialDots() {
+  const dotsEl = document.getElementById('tut-dots');
+  dotsEl.innerHTML = '';
+  TUTORIAL_STEPS.forEach((_, i) => {
+    const dot = document.createElement('span');
+    dot.className = 'tut-dot' + (i === tutorialState.index ? ' active' : '');
+    dotsEl.appendChild(dot);
+  });
+}
+
+function positionTutorialStep() {
+  const step = TUTORIAL_STEPS[tutorialState.index];
+  const target = document.querySelector(step.selector);
+  if (!target) return;
+
+  target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
+  const rect = target.getBoundingClientRect();
+  const pad = 6;
+  const spotLeft = Math.max(4, rect.left - pad);
+  const spotTop = Math.max(4, rect.top - pad);
+  const spotWidth = Math.min(window.innerWidth - spotLeft - 4, rect.width + pad * 2);
+  const spotHeight = Math.min(window.innerHeight - spotTop - 4, rect.height + pad * 2);
+
+  const spotlight = document.getElementById('tutorial-spotlight');
+  spotlight.style.left = `${spotLeft}px`;
+  spotlight.style.top = `${spotTop}px`;
+  spotlight.style.width = `${spotWidth}px`;
+  spotlight.style.height = `${spotHeight}px`;
+
+  // Position pointing hand directly on the highlighted element
+  const hand = document.getElementById('tutorial-hand');
+  let handX = rect.left + rect.width * 0.5;
+  let handY = rect.top + rect.height * 0.55;
+  if (step.handAnchor === 'left') handX = rect.left + Math.min(80, rect.width * 0.25);
+  if (step.handAnchor === 'bottom') handY = rect.top + rect.height * 0.72;
+  hand.style.left = `${Math.min(window.innerWidth - 36, Math.max(24, handX))}px`;
+  hand.style.top = `${Math.min(window.innerHeight - 44, Math.max(24, handY))}px`;
+
+  // Update card text
+  document.getElementById('tut-step-badge').textContent = `STEP ${tutorialState.index + 1} OF ${TUTORIAL_STEPS.length}`;
+  document.getElementById('tut-title').textContent = step.title;
+  document.getElementById('tut-desc').textContent = step.desc;
+  document.getElementById('tut-prev-btn').disabled = tutorialState.index === 0;
+  document.getElementById('tut-next-btn').textContent =
+    tutorialState.index === TUTORIAL_STEPS.length - 1 ? 'Start Playing!' : 'Next →';
+  renderTutorialDots();
+
+  // Position floating instruction card cleanly without overlapping the spotlight
+  const card = document.getElementById('tutorial-card');
+  const cardW = Math.min(370, window.innerWidth - 24);
+  const cardH = card.offsetHeight || 195;
+  const margin = 16;
+
+  let cardTop;
+  if (rect.bottom + margin + cardH <= window.innerHeight - 10) {
+    cardTop = rect.bottom + margin;
+  } else if (rect.top - margin - cardH >= 10) {
+    cardTop = rect.top - margin - cardH;
+  } else {
+    cardTop = Math.max(12, window.innerHeight - cardH - 14);
+  }
+
+  let cardLeft = rect.left + rect.width / 2 - cardW / 2;
+  cardLeft = Math.max(12, Math.min(window.innerWidth - cardW - 12, cardLeft));
+
+  card.style.left = `${cardLeft}px`;
+  card.style.top = `${cardTop}px`;
 }
 
 async function bootstrap() {

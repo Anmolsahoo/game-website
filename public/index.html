@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Play Golden Casino — Spin 2 Win Timer</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- ================= LOGIN SCREEN ================= -->
+  <section id="login-screen" class="login-screen">
+    <div class="login-topbar">
+      <div class="version-info">
+        <div>Server Version: <span id="login-server-ver">20</span></div>
+        <div>Running Version: <span id="login-running-ver">20</span></div>
+      </div>
+      <div class="win-controls">
+        <button type="button" class="win-btn win-min" title="Toggle Fullscreen" id="login-fullscreen-btn">—</button>
+        <button type="button" class="win-btn win-close" title="Reset Form" id="login-reset-btn">✕</button>
+      </div>
+    </div>
+
+    <div class="login-container">
+      <div class="login-left">
+        <div class="amusement-banner">FOR AMUSEMENT ONLY</div>
+        <div class="brand-crest small-crest">
+          <div class="crest-cards">🂡 🂱</div>
+          <div class="crest-play">Play</div>
+          <div class="crest-golden">GOLDEN</div>
+          <div class="crest-casino">CASINO</div>
+        </div>
+
+        <form id="login-form" class="login-card" autocomplete="on">
+          <div class="auth-tabs">
+            <button type="button" class="auth-tab active" data-auth-mode="login">Retailer Login</button>
+            <button type="button" class="auth-tab" data-auth-mode="register">Register Free</button>
+          </div>
+
+          <div class="form-group">
+            <input
+              type="text"
+              id="auth-code"
+              name="retailerCode"
+              placeholder="Retailer code (e.g. R001)"
+              maxlength="20"
+              required
+            />
+          </div>
+
+          <div class="form-group" id="display-name-group" style="display: none;">
+            <input
+              type="text"
+              id="auth-display-name"
+              name="displayName"
+              placeholder="Terminal / Player Name (optional)"
+              maxlength="32"
+            />
+          </div>
+
+          <div class="form-group">
+            <input
+              type="password"
+              id="auth-password"
+              name="password"
+              placeholder="Password"
+              required
+            />
+          </div>
+
+          <button type="submit" id="auth-submit-btn" class="login-submit-btn">LOGIN</button>
+
+          <div class="login-meta-row">
+            <label class="remember-label">
+              <input type="checkbox" id="auth-remember" checked />
+              <span>Remember Me</span>
+            </label>
+            <button type="button" id="demo-fill-btn" class="demo-fill-link">Demo: R001 / 1234</button>
+          </div>
+
+          <div id="auth-status-msg" class="auth-status-msg" role="alert"></div>
+        </form>
+
+        <div class="age-warning">
+          <span class="badge-18">18</span>
+          <div>
+            <strong>STRICTLY FOR AMUSEMENT ONLY</strong>
+            <small>You should be 18 years and above to use this site</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="login-right">
+        <div class="brand-crest large-crest">
+          <div class="crest-cards">🂡 🂱 🃁</div>
+          <div class="crest-play">Play</div>
+          <div class="crest-golden">GOLDEN</div>
+          <div class="crest-casino">CASINO</div>
+        </div>
+
+        <ul class="promo-points">
+          <li><span class="hash">#</span> Register and <strong>PLAY for FREE</strong></li>
+          <li><span class="hash">#</span> Get <strong class="green">100 FREE CHIPS</strong> on every login.</li>
+          <li><span class="hash">#</span> Great <strong class="gold">PRIZES</strong> and <strong class="gold">GIFTS</strong> to be won on surprise competition.</li>
+          <li><span class="hash">#</span> <strong class="gold">NO DEPOSITS</strong> (or) any charges required to play on the site</li>
+          <li><span class="hash">#</span> No Redemption (or) Cash Winnings.</li>
+        </ul>
+
+        <div class="free-to-play-badge">
+          <div class="ftp-title">FREE TO PLAY</div>
+          <div class="ftp-sub">Amusement and Social Gaming Site</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MAIN GAME TERMINAL ================= -->
+  <section id="game-screen" class="game-screen hidden">
+    <!-- Top Header Bar -->
+    <header class="top-bar">
+      <div class="top-brand">
+        <div class="mini-logo">
+          <span class="mini-play">Play</span>
+          <span class="mini-golden">GOLDEN</span>
+          <span class="mini-casino">CASINO</span>
+        </div>
+        <span class="top-amusement">For Amusement Only</span>
+      </div>
+
+      <div class="top-pill retailer-pill" id="hud-retailer" title="Active Retailer Terminal">R001</div>
+
+      <div class="top-pill gameid-pill">
+        Game ID:<span id="hud-game-id">4236525</span>
+      </div>
+
+      <div class="claim-group">
+        <input
+          type="text"
+          id="claim-ticket-input"
+          placeholder="Ticket No"
+          aria-label="Ticket Number"
+        />
+        <button type="button" id="claim-ticket-btn" class="gold-btn">CLAIM</button>
+      </div>
+
+      <div class="balance-group">
+        <span class="balance-label">BALANCE</span>
+        <span class="balance-value" id="hud-balance">1720</span>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" id="btn-sound-quick" class="circle-icon blue" title="Toggle Sound">🔊</button>
+        <button type="button" id="btn-settings" class="circle-icon orange" title="Terminal Settings">⚙</button>
+        <button type="button" id="btn-fullscreen" class="circle-icon yellow" title="Fullscreen">⛶</button>
+        <button type="button" id="btn-logout" class="circle-icon red" title="Logout">✕</button>
+      </div>
+    </header>
+
+    <!-- View 1: SPIN 2 WIN TIMER (Default Primary Game) -->
+    <main id="view-spin2win" class="game-view active">
+      <div class="arena-grid">
+        <!-- Left Column: Play/Win, Timer, History, Status -->
+        <div class="left-panel">
+          <div class="play-win-bar">
+            <span class="pw-label">PLAY</span>
+            <span class="pw-val" id="hud-play-amt">0</span>
+            <span class="pw-label win">WIN</span>
+            <span class="pw-val" id="hud-win-amt">0</span>
+          </div>
+
+          <div class="timer-card">
+            <div class="led-timer" id="hud-timer">02:00</div>
+            <div class="timer-bar-track">
+              <div class="timer-bar-fill" id="hud-timer-bar"></div>
+            </div>
+          </div>
+
+          <div class="history-card">
+            <div class="history-title">HISTORY</div>
+            <div class="history-grid" id="history-grid">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <div class="status-banner" id="status-banner">!!! Welcome !!!</div>
+        </div>
+
+        <!-- Center Column: Spin 2 Win Wheel -->
+        <div class="center-panel">
+          <div class="wheel-wrapper">
+            <div class="wheel-pointer" aria-hidden="true"></div>
+            <canvas id="spin-wheel-canvas" width="460" height="460"></canvas>
+            <div class="wheel-center-orb" id="wheel-center-num">7</div>
+          </div>
+        </div>
+
+        <!-- Right Column: Game Badge, Chips, Draw Time, Active Tickets -->
+        <div class="right-panel">
+          <div class="spin2win-badge">
+            <div class="s2w-top">
+              <span class="s2w-spin">SPIN</span>
+              <span class="s2w-2">2</span>
+              <span class="s2w-win">WIN</span>
+            </div>
+            <div class="s2w-timer">TIMER</div>
+          </div>
+
+          <div class="chips-rack" id="chips-rack">
+            <button type="button" class="chip chip-1 active" data-chip="1"><span>1</span></button>
+            <button type="button" class="chip chip-2" data-chip="2"><span>2</span></button>
+            <button type="button" class="chip chip-5" data-chip="5"><span>5</span></button>
+            <button type="button" class="chip chip-10" data-chip="10"><span>10</span></button>
+            <button type="button" class="chip chip-20" data-chip="20"><span>20</span></button>
+            <button type="button" class="chip chip-50" data-chip="50"><span>50</span></button>
+            <button type="button" class="chip chip-100" data-chip="100"><span>100</span></button>
+            <button type="button" class="chip chip-500" data-chip="500"><span>500</span></button>
+          </div>
+
+          <div class="draw-time-bar">
+            DRAW TIME : <span id="hud-draw-time">--:-- AM</span>
+          </div>
+
+          <div class="mini-tickets-box">
+            <div class="mini-tickets-head">
+              <span>Current / Recent Tickets</span>
+              <button type="button" id="btn-open-ledger" class="mini-link-btn">View All</button>
+            </div>
+            <div id="mini-tickets-list" class="mini-tickets-list">
+              <div class="empty-note">Place chips and click BET</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Betting Board (1 - 0) -->
+      <div class="bet-board" id="bet-board">
+        <!-- Buttons 1,2,3,4,5,6,7,8,9,0 rendered by JS for clean binding -->
+      </div>
+
+      <!-- Bottom Action Controls -->
+      <footer class="bottom-controls">
+        <div class="game-switcher">
+          <button type="button" class="switcher-card active" data-view="spin2win">
+            <div class="sw-thumb sw-s2w">SPIN 2 WIN</div>
+            <span>SPIN 2 WIN</span>
+          </button>
+          <button type="button" class="switcher-card" data-view="andarbahar">
+            <div class="sw-thumb sw-ab">A / B</div>
+            <span>ANDAR BAHAR</span>
+          </button>
+          <button type="button" class="switcher-card" data-view="casino">
+            <div class="sw-thumb sw-gc">TICKETS</div>
+            <span>GOLDEN CASINO</span>
+          </button>
+        </div>
+
+        <div class="action-buttons">
+          <button type="button" id="btn-info" class="ctrl-btn">INFO</button>
+          <button type="button" id="btn-advance" class="ctrl-btn">ADVANCE</button>
+          <button type="button" id="btn-double" class="ctrl-btn">DOUBLE</button>
+          <button type="button" id="btn-repeat" class="ctrl-btn">REPEAT</button>
+          <button type="button" id="btn-clear" class="ctrl-btn">CLEAR</button>
+          <button type="button" id="btn-bet" class="ctrl-btn bet-btn">BET</button>
+        </div>
+      </footer>
+    </main>
+
+    <!-- View 2: ANDAR BAHAR (Playable 2nd Game Tab) -->
+    <main id="view-andarbahar" class="game-view">
+      <div class="subview-container andar-bahar-panel">
+        <div class="subview-header">
+          <h2>ANDAR BAHAR — Instant Card Table</h2>
+          <button type="button" class="ctrl-btn" data-switch-view="spin2win">← Back to Spin 2 Win</button>
+        </div>
+
+        <div class="ab-table">
+          <div class="ab-joker-zone">
+            <div class="ab-zone-title">JOKER CARD</div>
+            <div id="ab-joker-card" class="playing-card placeholder">?</div>
+          </div>
+
+          <div class="ab-lanes">
+            <div class="ab-lane" id="ab-lane-andar">
+              <div class="ab-lane-header">
+                <span>ANDAR (Inside)</span>
+                <span class="ab-odds">Pays 1.9x / 2x</span>
+              </div>
+              <div class="ab-cards-row" id="ab-andar-cards"></div>
+            </div>
+
+            <div class="ab-lane" id="ab-lane-bahar">
+              <div class="ab-lane-header">
+                <span>BAHAR (Outside)</span>
+                <span class="ab-odds">Pays 1.9x</span>
+              </div>
+              <div class="ab-cards-row" id="ab-bahar-cards"></div>
+            </div>
+          </div>
+
+          <div class="ab-controls">
+            <div class="ab-stake-chips">
+              <span>Stake:</span>
+              <button type="button" class="ab-stake-btn active" data-ab-stake="10">10</button>
+              <button type="button" class="ab-stake-btn" data-ab-stake="20">20</button>
+              <button type="button" class="ab-stake-btn" data-ab-stake="50">50</button>
+              <button type="button" class="ab-stake-btn" data-ab-stake="100">100</button>
+              <button type="button" class="ab-stake-btn" data-ab-stake="500">500</button>
+            </div>
+            <div class="ab-play-actions">
+              <button type="button" id="ab-bet-andar" class="ctrl-btn bet-btn">BET ANDAR</button>
+              <button type="button" id="ab-bet-bahar" class="ctrl-btn gold-action">BET BAHAR</button>
+            </div>
+          </div>
+
+          <div id="ab-result-banner" class="status-banner">Choose a stake and bet ANDAR or BAHAR!</div>
+
+          <div class="ab-history-box">
+            <h3>Recent Andar Bahar Rounds</h3>
+            <div id="ab-history-list" class="ab-history-list"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- View 3: GOLDEN CASINO HUB (Tickets, Claim/Cancel, Ledger) -->
+    <main id="view-casino" class="game-view">
+      <div class="subview-container">
+        <div class="subview-header">
+          <h2>GOLDEN CASINO — Tickets &amp; Transaction Ledger</h2>
+          <button type="button" class="ctrl-btn" data-switch-view="spin2win">← Back to Spin 2 Win</button>
+        </div>
+
+        <div class="hub-stats-grid" id="hub-stats-grid">
+          <div class="hub-stat"><span>Terminal</span><strong id="hub-code">R001</strong></div>
+          <div class="hub-stat"><span>Balance</span><strong id="hub-balance">1720</strong></div>
+          <div class="hub-stat"><span>Total Wagered</span><strong id="hub-wagered">0</strong></div>
+          <div class="hub-stat"><span>Total Won</span><strong id="hub-won">0</strong></div>
+        </div>
+
+        <div class="hub-tables">
+          <div class="hub-card">
+            <h3>My Tickets (Click Ticket No to Claim / Cancel / View Receipt)</h3>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Ticket No</th>
+                    <th>Game ID</th>
+                    <th>Numbers</th>
+                    <th>Stake</th>
+                    <th>Result</th>
+                    <th>Win</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="tickets-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="hub-card">
+            <h3>Account Ledger</h3>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Type</th>
+                    <th>Amount</th>
+                    <th>Balance</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody id="ledger-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ================= MODALS ================= -->
+  <!-- Advance Draw Modal -->
+  <div id="modal-advance" class="modal-backdrop hidden">
+    <div class="modal-box advance-modal">
+      <div class="modal-header gold-header">
+        <span>Advance Draw</span>
+        <button type="button" class="modal-close" data-close-modal="modal-advance">✕</button>
+      </div>
+      <div class="advance-count-row" id="advance-count-row">
+        <button type="button" class="adv-num-btn active" data-adv="2">2</button>
+        <button type="button" class="adv-num-btn" data-adv="5">5</button>
+        <button type="button" class="adv-num-btn" data-adv="10">10</button>
+        <button type="button" class="adv-num-btn" data-adv="15">15</button>
+        <button type="button" class="adv-num-btn" data-adv="20">20</button>
+        <button type="button" class="adv-num-btn" data-adv="custom">∞</button>
+      </div>
+      <div id="advance-custom-wrap" class="advance-custom-wrap hidden">
+        <label>Draws (1-20): <input type="number" id="advance-custom-input" min="1" max="20" value="3" /></label>
+      </div>
+      <div class="advance-list" id="advance-draw-list"></div>
+      <div class="advance-summary" id="advance-summary">
+        Board Stake: 0 × 2 draws = 0 chips
+      </div>
+      <div class="advance-footer">
+        <button type="button" id="btn-adv-current" class="adv-tab-btn">Current</button>
+        <button type="button" id="btn-adv-confirm" class="adv-tab-btn active">Advance Bet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="modal-settings" class="modal-backdrop hidden">
+    <div class="modal-box settings-modal">
+      <div class="settings-title">Settings</div>
+      <button type="button" class="modal-close red-circle" data-close-modal="modal-settings">✕</button>
+
+      <div class="settings-grid">
+        <div class="settings-toggles">
+          <div class="setting-row">
+            <span>Auto Bet</span>
+            <label class="switch">
+              <input type="checkbox" id="set-auto-bet" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <span>Auto claim</span>
+            <label class="switch">
+              <input type="checkbox" id="set-auto-claim" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <span>Print Ticket</span>
+            <label class="switch">
+              <input type="checkbox" id="set-print-ticket" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <span>Print Claim</span>
+            <label class="switch">
+              <input type="checkbox" id="set-print-claim" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <span>Print Cancel</span>
+            <label class="switch">
+              <input type="checkbox" id="set-print-cancel" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <span>Sound FX</span>
+            <label class="switch">
+              <input type="checkbox" id="set-sound" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <span>Voice Prompt</span>
+            <label class="switch">
+              <input type="checkbox" id="set-voice" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-printer">
+          <select id="set-printer-type" class="printer-select">
+            <option value="Bluetooth Printer">Bluetooth Printer</option>
+            <option value="USB Printer">USB Printer</option>
+            <option value="Thermal PDF">Thermal PDF</option>
+          </select>
+
+          <div class="setting-row">
+            <span>Bluetooth</span>
+            <label class="switch">
+              <input type="checkbox" id="set-bluetooth" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="printer-search-row">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="set-printer-name" placeholder="Default Thermal Printer" />
+            <span class="save-disk">💾</span>
+          </div>
+          <small class="printer-hint">Search and choose printer name then click - Save</small>
+
+          <button type="button" id="btn-save-settings" class="save-settings-btn">Save</button>
+        </div>
+      </div>
+      <div id="settings-msg" class="settings-msg"></div>
+    </div>
+  </div>
+
+  <!-- Info / Rules Modal -->
+  <div id="modal-info" class="modal-backdrop hidden">
+    <div class="modal-box info-modal">
+      <div class="modal-header gold-header">
+        <span>SPIN 2 WIN TIMER — Rules &amp; Paytable</span>
+        <button type="button" class="modal-close" data-close-modal="modal-info">✕</button>
+      </div>
+      <div class="info-body">
+        <ul>
+          <li><strong>Numbers:</strong> 10 segments numbered <code>1, 2, 3, 4, 5, 6, 7, 8, 9, 0</code>.</li>
+          <li><strong>Payout Multiplier:</strong> Straight match pays <strong>9×</strong> your stake on the winning digit (e.g., 10 chips on <code>7</code> returns <code>90</code> chips).</li>
+          <li><strong>Timer Cycle:</strong> Draws run every <strong>2 minutes</strong>. Betting locks 5 seconds before draw execution.</li>
+          <li><strong>Advance Draw:</strong> Use <code>ADVANCE</code> to enter your current selections across 2 to 20 consecutive upcoming draws.</li>
+          <li><strong>Ticket Claim:</strong> With <code>Auto claim</code> ON, winning tickets credit automatically. With <code>Auto claim</code> OFF, enter the <code>Ticket No</code> at the top and click <code>CLAIM</code>.</li>
+          <li><strong>Keyboard Shortcuts:</strong> Press keys <code>0–9</code> to add selected chip, <code>D</code> to Double, <code>R</code> to Repeat, <code>C</code> to Clear, <code>Enter</code> to Bet. Right-click a digit tile to remove chips.</li>
+          <li><strong>Amusement Notice:</strong> Free-to-play amusement terminal. No real-money deposits or cash redemptions.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Thermal Receipt Modal -->
+  <div id="modal-receipt" class="modal-backdrop hidden">
+    <div class="modal-box receipt-modal">
+      <div class="modal-header gold-header">
+        <span>Terminal Receipt</span>
+        <button type="button" class="modal-close" data-close-modal="modal-receipt">✕</button>
+      </div>
+      <div id="receipt-content" class="receipt-paper"></div>
+      <div class="receipt-actions">
+        <button type="button" id="btn-print-receipt" class="ctrl-btn bet-btn">Print Receipt</button>
+        <button type="button" class="ctrl-btn" data-close-modal="modal-receipt">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

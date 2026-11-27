@@ -1,0 +1,19 @@
+{
+  "name": "play-golden-casino-spin2win",
+  "version": "1.0.0",
+  "description": "Play Golden Casino - Spin 2 Win Timer amusement web application with authentic retailer auth, synchronized draws, advance draw, and ticket claim system.",
+  "type": "module",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node --watch server/server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [
+    "spin-2-win",
+    "amusement-game",
+    "timer-draw",
+    "casino-ui"
+  ],
+  "license": "MIT"
+}

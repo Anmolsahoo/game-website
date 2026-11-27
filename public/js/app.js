@@ -5,7 +5,7 @@ import { localBackend } from './localBackend.js';
 const BOARD_DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
 
 const state = {
-  token: localStorage.getItem('pgc_token') || sessionStorage.getItem('pgc_token') || null,
+  token: null,
   user: null,
   authMode: 'login',
   selectedChip: 1,
@@ -714,9 +714,9 @@ function wireEvents() {
       });
       state.token = data.token;
       if (rememberMe) {
-        localStorage.setItem('pgc_token', data.token);
+        localStorage.setItem('pgc_remembered_code', data.user.retailerCode);
       } else {
-        sessionStorage.setItem('pgc_token', data.token);
+        localStorage.removeItem('pgc_remembered_code');
       }
       enterGameScreen(data.user, data.bonusAwarded || 0, { isFreshLogin: true });
     } catch (err) {
@@ -1094,17 +1094,19 @@ function positionTutorialStep() {
 }
 
 async function bootstrap() {
+  // Always start at the Login screen whenever the link is opened
+  localStorage.removeItem('pgc_token');
+  sessionStorage.removeItem('pgc_token');
+  el.gameScreen.classList.add('hidden');
+  el.loginScreen.classList.remove('hidden');
+
+  const rememberedCode = localStorage.getItem('pgc_remembered_code');
+  if (rememberedCode) {
+    el.authCode.value = rememberedCode;
+  }
+
   wireEvents();
   await detectBackendMode();
-  if (state.token) {
-    try {
-      const me = await api('/api/auth/me');
-      enterGameScreen(me.user, 0);
-      return;
-    } catch {
-      handleLogoutLocal();
-    }
-  }
 }
 
 bootstrap();

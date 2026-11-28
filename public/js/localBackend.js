@@ -15,7 +15,7 @@ function defaultSettings() {
     printCancel: true,
     printerType: 'Bluetooth Printer',
     soundEnabled: true,
-    voiceEnabled: false,
+    voiceEnabled: true,
   };
 }
 
@@ -589,7 +589,95 @@ class LocalGameBackend {
       return { history: this.data.andarBaharHistory.slice(0, 15) };
     }
 
+    if (path === '/api/wallet' && method === 'GET') {
+      return this.#walletSummary(user);
+    }
+
+    if (path === '/api/wallet/deposit' && method === 'POST') {
+      const amt = Number(body.amount);
+      if (!Number.isInteger(amt) || amt < 1 || amt > 100_000) {
+        throw this.#err('Demo deposit amount must be a whole number between 1 and 100,000 chips.', 400);
+      }
+      const cleanMethod = ['Demo UPI', 'Demo Card', 'Demo NetBanking', 'Free Bonus Top-up'].includes(body.method)
+        ? body.method
+        : 'Demo UPI';
+      const refId = `DP-${Date.now().toString().slice(-6)}-${100 + randomInt(900)}`;
+      user.balance += amt;
+      user.totalDeposited = (user.totalDeposited || 0) + amt;
+      const cleanNote = String(body.note || '').trim().slice(0, 60);
+      this.#appendLedger({
+        retailerCode: user.retailerCode,
+        type: 'DEMO_DEPOSIT',
+        refId,
+        method: cleanMethod,
+        amount: amt,
+        balanceAfter: user.balance,
+        note: cleanNote ? `${cleanMethod} (${refId}) — ${cleanNote}` : `${cleanMethod} (${refId})`,
+      });
+      this.#save();
+      return {
+        refId,
+        method: cleanMethod,
+        amount: amt,
+        balance: user.balance,
+        totalDeposited: user.totalDeposited,
+        wallet: this.#walletSummary(user),
+      };
+    }
+
+    if (path === '/api/wallet/withdraw' && method === 'POST') {
+      const amt = Number(body.amount);
+      if (!Number.isInteger(amt) || amt < 1 || amt > 100_000) {
+        throw this.#err('Demo withdrawal amount must be a whole number between 1 and 100,000 chips.', 400);
+      }
+      if (user.balance < amt) {
+        throw this.#err(`Insufficient balance for withdrawal. Available: ${user.balance} chips.`, 400);
+      }
+      const cleanMethod = ['Demo UPI', 'Demo Bank Account'].includes(body.method) ? body.method : 'Demo UPI';
+      const dest = String(body.destination || '').trim().slice(0, 48) || (cleanMethod === 'Demo UPI' ? 'demo@upi' : 'DEMO-AC-0001');
+      const refId = `WD-${Date.now().toString().slice(-6)}-${100 + randomInt(900)}`;
+      user.balance -= amt;
+      user.totalWithdrawn = (user.totalWithdrawn || 0) + amt;
+      this.#appendLedger({
+        retailerCode: user.retailerCode,
+        type: 'DEMO_WITHDRAWAL',
+        refId,
+        method: cleanMethod,
+        amount: -amt,
+        balanceAfter: user.balance,
+        note: `${cleanMethod} to ${dest} (${refId})`,
+      });
+      this.#save();
+      return {
+        refId,
+        method: cleanMethod,
+        destination: dest,
+        amount: amt,
+        balance: user.balance,
+        totalWithdrawn: user.totalWithdrawn,
+        wallet: this.#walletSummary(user),
+      };
+    }
+
     throw this.#err('Endpoint not found.', 404);
+  }
+
+  #walletSummary(user) {
+    const transactions = this.data.ledger
+      .filter(
+        (l) =>
+          l.retailerCode === user.retailerCode &&
+          ['DEMO_DEPOSIT', 'DEMO_WITHDRAWAL', 'LOGIN_BONUS', 'REGISTER_WELCOME'].includes(l.type)
+      )
+      .slice(0, 40);
+    return {
+      balance: user.balance,
+      totalDeposited: user.totalDeposited || 0,
+      totalWithdrawn: user.totalWithdrawn || 0,
+      totalWon: user.totalWon || 0,
+      totalWagered: user.totalWagered || 0,
+      transactions,
+    };
   }
 
   #err(msg, status) {

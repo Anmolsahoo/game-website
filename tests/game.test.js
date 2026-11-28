@@ -215,3 +215,69 @@ test('HTTP Integration: login, game state, bet placement, settings update, and A
     cleanup();
   }
 });
+
+test('Demo Wallet: deposit, withdrawal, insufficient-balance guard, and HTTP endpoints', async () => {
+  const { store, cleanup } = createTempStore();
+  const { server } = createAppServer({
+    store,
+    engineOptions: { autoStart: false },
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ retailerCode: 'R002', password: '1234' }),
+    });
+    const { token, user } = await loginRes.json();
+    assert.equal(user.balance, 1100);
+
+    // Demo Deposit +500
+    const depRes = await fetch(`${baseUrl}/api/wallet/deposit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: 500, method: 'Demo UPI', note: 'Test deposit' }),
+    });
+    assert.equal(depRes.status, 200);
+    const depData = await depRes.json();
+    assert.equal(depData.balance, 1600);
+    assert.equal(depData.totalDeposited, 500);
+    assert.match(depData.refId, /^DP-/);
+
+    // Demo Withdraw -300
+    const wdRes = await fetch(`${baseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: 300, method: 'Demo UPI', destination: 'test@upi' }),
+    });
+    assert.equal(wdRes.status, 200);
+    const wdData = await wdRes.json();
+    assert.equal(wdData.balance, 1300);
+    assert.equal(wdData.totalWithdrawn, 300);
+    assert.match(wdData.refId, /^WD-/);
+
+    // Over-withdrawal blocked
+    const badWd = await fetch(`${baseUrl}/api/wallet/withdraw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: 5000, method: 'Demo UPI' }),
+    });
+    assert.equal(badWd.status, 400);
+
+    // Wallet summary reflects both transactions
+    const sumRes = await fetch(`${baseUrl}/api/wallet`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(sumRes.status, 200);
+    const sumData = await sumRes.json();
+    assert.equal(sumData.balance, 1300);
+    assert.ok(sumData.transactions.some((t) => t.type === 'DEMO_DEPOSIT' && t.amount === 500));
+    assert.ok(sumData.transactions.some((t) => t.type === 'DEMO_WITHDRAWAL' && t.amount === -300));
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    cleanup();
+  }
+});

@@ -27,7 +27,7 @@ export function defaultSettings() {
     printCancel: true,
     printerType: 'Bluetooth Printer',
     soundEnabled: true,
-    voiceEnabled: false,
+    voiceEnabled: true,
   };
 }
 
@@ -78,6 +78,8 @@ function createInitialData() {
         balance: 1620,
         totalWon: 0,
         totalWagered: 0,
+        totalDeposited: 0,
+        totalWithdrawn: 0,
         createdAt: now,
         lastLoginAt: null,
         loginCount: 0,
@@ -91,6 +93,8 @@ function createInitialData() {
         balance: 1000,
         totalWon: 0,
         totalWagered: 0,
+        totalDeposited: 0,
+        totalWithdrawn: 0,
         createdAt: now,
         lastLoginAt: null,
         loginCount: 0,

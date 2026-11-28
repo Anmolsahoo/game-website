@@ -221,6 +221,22 @@ export function createAppServer(options = {}) {
           return sendJson(res, 200, { history: items });
         }
 
+        if (pathname === '/api/wallet' && req.method === 'GET') {
+          return sendJson(res, 200, engine.getWalletSummary(store, retailerCode));
+        }
+
+        if (pathname === '/api/wallet/deposit' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = engine.depositDemoChips(store, retailerCode, body);
+          return sendJson(res, 200, result);
+        }
+
+        if (pathname === '/api/wallet/withdraw' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = engine.withdrawDemoChips(store, retailerCode, body);
+          return sendJson(res, 200, result);
+        }
+
         return sendJson(res, 404, { error: 'API endpoint not found.' });
       }
 

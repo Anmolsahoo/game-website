@@ -589,4 +589,122 @@ export class Spin2WinEngine {
       balance: user.balance,
     };
   }
+
+  getWalletSummary(store, retailerCode) {
+    const user = store.data.users[retailerCode];
+    if (!user) {
+      const err = new Error('User not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+    const transactions = store.data.ledger
+      .filter(
+        (l) =>
+          l.retailerCode === retailerCode &&
+          ['DEMO_DEPOSIT', 'DEMO_WITHDRAWAL', 'LOGIN_BONUS', 'REGISTER_WELCOME'].includes(l.type)
+      )
+      .slice(0, 40);
+
+    return {
+      balance: user.balance,
+      totalDeposited: user.totalDeposited || 0,
+      totalWithdrawn: user.totalWithdrawn || 0,
+      totalWon: user.totalWon || 0,
+      totalWagered: user.totalWagered || 0,
+      transactions,
+    };
+  }
+
+  depositDemoChips(store, retailerCode, { amount, method = 'Demo UPI', note = '' }) {
+    const user = store.data.users[retailerCode];
+    if (!user) {
+      const err = new Error('User not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+    const amt = Number(amount);
+    if (!Number.isInteger(amt) || amt < 1 || amt > 100_000) {
+      const err = new Error('Demo deposit amount must be a whole number between 1 and 100,000 chips.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const allowedMethods = ['Demo UPI', 'Demo Card', 'Demo NetBanking', 'Free Bonus Top-up'];
+    const cleanMethod = allowedMethods.includes(method) ? method : 'Demo UPI';
+    const refId = `DP-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 999)}`;
+
+    user.balance += amt;
+    user.totalDeposited = (user.totalDeposited || 0) + amt;
+
+    const cleanNote = String(note || '').trim().slice(0, 60);
+    const tx = {
+      retailerCode,
+      type: 'DEMO_DEPOSIT',
+      refId,
+      method: cleanMethod,
+      amount: amt,
+      balanceAfter: user.balance,
+      note: cleanNote ? `${cleanMethod} (${refId}) — ${cleanNote}` : `${cleanMethod} (${refId})`,
+    };
+    store.appendLedger(tx);
+    store.save();
+
+    return {
+      refId,
+      method: cleanMethod,
+      amount: amt,
+      balance: user.balance,
+      totalDeposited: user.totalDeposited,
+      wallet: this.getWalletSummary(store, retailerCode),
+    };
+  }
+
+  withdrawDemoChips(store, retailerCode, { amount, method = 'Demo UPI', destination = '' }) {
+    const user = store.data.users[retailerCode];
+    if (!user) {
+      const err = new Error('User not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+    const amt = Number(amount);
+    if (!Number.isInteger(amt) || amt < 1 || amt > 100_000) {
+      const err = new Error('Demo withdrawal amount must be a whole number between 1 and 100,000 chips.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (user.balance < amt) {
+      const err = new Error(`Insufficient balance for withdrawal. Available: ${user.balance} chips.`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const allowedMethods = ['Demo UPI', 'Demo Bank Account'];
+    const cleanMethod = allowedMethods.includes(method) ? method : 'Demo UPI';
+    const dest = String(destination || '').trim().slice(0, 48) || (cleanMethod === 'Demo UPI' ? 'demo@upi' : 'DEMO-AC-0001');
+    const refId = `WD-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 999)}`;
+
+    user.balance -= amt;
+    user.totalWithdrawn = (user.totalWithdrawn || 0) + amt;
+
+    store.appendLedger({
+      retailerCode,
+      type: 'DEMO_WITHDRAWAL',
+      refId,
+      method: cleanMethod,
+      amount: -amt,
+      balanceAfter: user.balance,
+      note: `${cleanMethod} to ${dest} (${refId})`,
+    });
+    store.save();
+
+    return {
+      refId,
+      method: cleanMethod,
+      destination: dest,
+      amount: amt,
+      balance: user.balance,
+      totalWithdrawn: user.totalWithdrawn,
+      wallet: this.getWalletSummary(store, retailerCode),
+    };
+  }
 }

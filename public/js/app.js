@@ -375,6 +375,8 @@ function showReceiptModal(ticket, title = 'TICKET RECEIPT') {
   openModal('modal-receipt');
 }
 
+let lastCountdownBeep = -1;
+
 function connectSSE() {
   if (state.sse) {
     state.sse.close();
@@ -395,6 +397,12 @@ function connectSSE() {
     if (!state.gameState) state.gameState = {};
     Object.assign(state.gameState, t);
     renderTimerAndHud(state.gameState);
+    if (t.phase === 'BETTING' && t.remainingSeconds <= 5 && t.remainingSeconds >= 1 && t.remainingSeconds !== lastCountdownBeep) {
+      lastCountdownBeep = t.remainingSeconds;
+      casinoAudio.playCountdownBeep();
+    } else if (t.remainingSeconds > 5) {
+      lastCountdownBeep = -1;
+    }
   };
 
   const onDrawResult = async (payload) => {
@@ -651,7 +659,9 @@ function enterGameScreen(user, bonusAwarded = 0, options = {}) {
   renderBetBoard();
   connectSSE();
   refreshUserAndTickets();
-  casinoAudio.playChime();
+  casinoAudio.unlock();
+  casinoAudio.playLoginFanfare();
+  setTimeout(() => casinoAudio.speak('Place your chips'), 520);
   if (bonusAwarded > 0) {
     setBanner(`Welcome ${user.retailerCode}! +${bonusAwarded} Free Login Chips added!`);
   } else {
@@ -698,6 +708,7 @@ function wireEvents() {
 
   el.loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    casinoAudio.unlock();
     const retailerCode = el.authCode.value.trim();
     const password = el.authPassword.value;
     const displayName = el.authDisplayName.value.trim();
@@ -781,9 +792,17 @@ function wireEvents() {
 
   document.getElementById('btn-bet').addEventListener('click', () => submitBet(1));
   document.getElementById('btn-advance').addEventListener('click', openAdvanceModal);
-  document.getElementById('btn-info').addEventListener('click', () => openModal('modal-info'));
+  document.getElementById('btn-info').addEventListener('click', () => {
+    casinoAudio.playChime();
+    openModal('modal-info');
+  });
   document.getElementById('btn-guide').addEventListener('click', () => startTutorial(0));
-  document.getElementById('btn-settings').addEventListener('click', () => openModal('modal-settings'));
+  document.getElementById('btn-wallet').addEventListener('click', () => openWalletModal('deposit'));
+  document.getElementById('btn-hub-wallet').addEventListener('click', () => openWalletModal('deposit'));
+  document.getElementById('btn-settings').addEventListener('click', () => {
+    casinoAudio.playChime();
+    openModal('modal-settings');
+  });
   document.getElementById('btn-open-ledger').addEventListener('click', () => switchView('casino'));
 
   el.claimBtn.addEventListener('click', () => {
@@ -831,9 +850,14 @@ function wireEvents() {
     b.addEventListener('click', () => switchView(b.dataset.switchView));
   });
 
-  // Modal closes
+  // Modal closes (close button + backdrop click)
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
     btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+  });
+  document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal(backdrop.id);
+    });
   });
 
   // Advance Modal controls
@@ -893,6 +917,80 @@ function wireEvents() {
     }, 600);
   });
 
+  // Demo Wallet tabs, presets & forms
+  document.querySelectorAll('[data-wallet-tab]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      casinoAudio.playChip();
+      switchWalletTab(tab.dataset.walletTab);
+    });
+  });
+
+  document.querySelectorAll('[data-deposit-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      casinoAudio.playChip();
+      document.getElementById('wallet-deposit-amt').value = btn.dataset.depositPreset;
+    });
+  });
+
+  document.querySelectorAll('[data-withdraw-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      casinoAudio.playChip();
+      const val = btn.dataset.withdrawPreset === 'max'
+        ? Math.max(1, state.user?.balance || 0)
+        : btn.dataset.withdrawPreset;
+      document.getElementById('wallet-withdraw-amt').value = String(val);
+    });
+  });
+
+  document.getElementById('wallet-deposit-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const amount = Number(document.getElementById('wallet-deposit-amt').value);
+    const method = document.getElementById('wallet-deposit-method').value;
+    const note = document.getElementById('wallet-deposit-note').value;
+    const statusEl = document.getElementById('wallet-status-msg');
+    try {
+      const res = await api('/api/wallet/deposit', {
+        method: 'POST',
+        body: JSON.stringify({ amount, method, note }),
+      });
+      casinoAudio.playCoin(false);
+      statusEl.textContent = `Demo Deposit OK! +${res.amount} chips (${res.refId})`;
+      statusEl.classList.remove('error');
+      document.getElementById('wallet-deposit-note').value = '';
+      renderWalletData(res.wallet);
+      await refreshUserAndTickets();
+      setBanner(`Demo Deposit +${res.amount} chips added!`);
+    } catch (err) {
+      casinoAudio.playError();
+      statusEl.textContent = err.message;
+      statusEl.classList.add('error');
+    }
+  });
+
+  document.getElementById('wallet-withdraw-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const amount = Number(document.getElementById('wallet-withdraw-amt').value);
+    const method = document.getElementById('wallet-withdraw-method').value;
+    const destination = document.getElementById('wallet-withdraw-dest').value;
+    const statusEl = document.getElementById('wallet-status-msg');
+    try {
+      const res = await api('/api/wallet/withdraw', {
+        method: 'POST',
+        body: JSON.stringify({ amount, method, destination }),
+      });
+      casinoAudio.playCoin(true);
+      statusEl.textContent = `Demo Withdrawal OK! -${res.amount} chips to ${res.destination} (${res.refId})`;
+      statusEl.classList.remove('error');
+      renderWalletData(res.wallet);
+      await refreshUserAndTickets();
+      setBanner(`Demo Withdrawal -${res.amount} chips processed!`);
+    } catch (err) {
+      casinoAudio.playError();
+      statusEl.textContent = err.message;
+      statusEl.classList.add('error');
+    }
+  });
+
   // Print receipt
   document.getElementById('btn-print-receipt').addEventListener('click', () => window.print());
 
@@ -914,6 +1012,13 @@ function wireEvents() {
       if (e.key === 'ArrowRight') nextTutorialStep();
       if (e.key === 'ArrowLeft') prevTutorialStep();
       return;
+    }
+    if (e.key === 'Escape') {
+      const openModalEl = document.querySelector('.modal-backdrop:not(.hidden)');
+      if (openModalEl) {
+        closeModal(openModalEl.id);
+        return;
+      }
     }
     if (el.gameScreen.classList.contains('hidden')) return;
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
@@ -940,6 +1045,54 @@ function wireEvents() {
   window.addEventListener('resize', () => {
     if (tutorialState.active) positionTutorialStep();
   });
+}
+
+async function openWalletModal(initialTab = 'deposit') {
+  casinoAudio.playChime();
+  switchWalletTab(initialTab);
+  document.getElementById('wallet-status-msg').textContent = '';
+  openModal('modal-wallet');
+  try {
+    const wallet = await api('/api/wallet');
+    renderWalletData(wallet);
+  } catch (err) {
+    const statusEl = document.getElementById('wallet-status-msg');
+    statusEl.textContent = err.message;
+    statusEl.classList.add('error');
+  }
+}
+
+function switchWalletTab(tab) {
+  document.querySelectorAll('[data-wallet-tab]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.walletTab === tab);
+  });
+  document.getElementById('wallet-deposit-form').classList.toggle('hidden', tab !== 'deposit');
+  document.getElementById('wallet-withdraw-form').classList.toggle('hidden', tab !== 'withdraw');
+}
+
+function renderWalletData(wallet) {
+  if (!wallet) return;
+  document.getElementById('wallet-balance-val').textContent = String(wallet.balance);
+  document.getElementById('wallet-deposited-val').textContent = String(wallet.totalDeposited || 0);
+  document.getElementById('wallet-withdrawn-val').textContent = String(wallet.totalWithdrawn || 0);
+
+  const tbody = document.getElementById('wallet-tx-body');
+  tbody.innerHTML = '';
+  if (!wallet.transactions || wallet.transactions.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-note">No demo wallet transactions yet</td></tr>';
+    return;
+  }
+  for (const tx of wallet.transactions) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${formatShortTime(tx.timestamp)}</td>
+      <td>${tx.type}</td>
+      <td style="color:${tx.amount >= 0 ? '#54ff6b' : '#ff8a8a'};font-weight:800;">${tx.amount >= 0 ? `+${tx.amount}` : tx.amount}</td>
+      <td>${tx.balanceAfter}</td>
+      <td>${tx.note || ''}</td>
+    `;
+    tbody.appendChild(tr);
+  }
 }
 
 // ==================== STEP-BY-STEP HAND TUTORIAL ====================

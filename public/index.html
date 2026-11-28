@@ -145,6 +145,7 @@
       <div class="balance-group">
         <span class="balance-label">BALANCE</span>
         <span class="balance-value" id="hud-balance">1720</span>
+        <button type="button" id="btn-wallet" class="wallet-open-btn" title="Demo Deposit & Withdrawal">💰 WALLET</button>
       </div>
 
       <div class="top-actions">
@@ -327,7 +328,10 @@
       <div class="subview-container">
         <div class="subview-header">
           <h2>GOLDEN CASINO — Tickets &amp; Transaction Ledger</h2>
-          <button type="button" class="ctrl-btn" data-switch-view="spin2win">← Back to Spin 2 Win</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btn-hub-wallet" class="ctrl-btn gold-action">💰 Demo Wallet</button>
+            <button type="button" class="ctrl-btn" data-switch-view="spin2win">← Back to Spin 2 Win</button>
+          </div>
         </div>
 
         <div class="hub-stats-grid" id="hub-stats-grid">
@@ -464,7 +468,7 @@
           <div class="setting-row">
             <span>Voice Prompt</span>
             <label class="switch">
-              <input type="checkbox" id="set-voice" />
+              <input type="checkbox" id="set-voice" checked />
               <span class="slider"></span>
             </label>
           </div>
@@ -531,6 +535,121 @@
       <div class="receipt-actions">
         <button type="button" id="btn-print-receipt" class="ctrl-btn bet-btn">Print Receipt</button>
         <button type="button" class="ctrl-btn" data-close-modal="modal-receipt">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Demo Wallet Modal (Deposit & Withdrawal) -->
+  <div id="modal-wallet" class="modal-backdrop hidden">
+    <div class="modal-box wallet-modal">
+      <div class="modal-header gold-header">
+        <span>💰 DEMO WALLET — Deposit &amp; Withdrawal</span>
+        <button type="button" class="modal-close" data-close-modal="modal-wallet">✕</button>
+      </div>
+
+      <div class="wallet-body">
+        <div class="wallet-notice">
+          FOR AMUSEMENT ONLY — Simulated demo chips for testing &amp; gameplay (no real-money charges).
+        </div>
+
+        <div class="wallet-stats-row">
+          <div class="wallet-stat-card">
+            <span>Available Chips</span>
+            <strong id="wallet-balance-val">1720</strong>
+          </div>
+          <div class="wallet-stat-card">
+            <span>Demo Deposited</span>
+            <strong id="wallet-deposited-val">0</strong>
+          </div>
+          <div class="wallet-stat-card">
+            <span>Demo Withdrawn</span>
+            <strong id="wallet-withdrawn-val">0</strong>
+          </div>
+        </div>
+
+        <div class="wallet-tabs">
+          <button type="button" class="wallet-tab active" data-wallet-tab="deposit">+ Demo Deposit</button>
+          <button type="button" class="wallet-tab" data-wallet-tab="withdraw">- Demo Withdraw</button>
+        </div>
+
+        <!-- Deposit Panel -->
+        <form id="wallet-deposit-form" class="wallet-form">
+          <div class="wallet-presets">
+            <button type="button" class="preset-chip" data-deposit-preset="100">+100</button>
+            <button type="button" class="preset-chip" data-deposit-preset="500">+500</button>
+            <button type="button" class="preset-chip" data-deposit-preset="1000">+1,000</button>
+            <button type="button" class="preset-chip" data-deposit-preset="5000">+5,000</button>
+            <button type="button" class="preset-chip" data-deposit-preset="10000">+10,000</button>
+          </div>
+          <div class="wallet-fields">
+            <label>
+              <span>Deposit Chips</span>
+              <input type="number" id="wallet-deposit-amt" min="1" max="100000" value="500" required />
+            </label>
+            <label>
+              <span>Demo Method</span>
+              <select id="wallet-deposit-method">
+                <option value="Demo UPI">Demo UPI</option>
+                <option value="Demo Card">Demo Card</option>
+                <option value="Demo NetBanking">Demo NetBanking</option>
+                <option value="Free Bonus Top-up">Free Bonus Top-up</option>
+              </select>
+            </label>
+          </div>
+          <label class="wallet-note-label">
+            <span>Reference Note (optional)</span>
+            <input type="text" id="wallet-deposit-note" maxlength="60" placeholder="e.g. Practice session top-up" />
+          </label>
+          <button type="submit" id="btn-demo-deposit" class="ctrl-btn bet-btn wallet-submit-btn">DEPOSIT DEMO CHIPS</button>
+        </form>
+
+        <!-- Withdraw Panel -->
+        <form id="wallet-withdraw-form" class="wallet-form hidden">
+          <div class="wallet-presets">
+            <button type="button" class="preset-chip" data-withdraw-preset="100">100</button>
+            <button type="button" class="preset-chip" data-withdraw-preset="500">500</button>
+            <button type="button" class="preset-chip" data-withdraw-preset="1000">1,000</button>
+            <button type="button" class="preset-chip" data-withdraw-preset="max">MAX</button>
+          </div>
+          <div class="wallet-fields">
+            <label>
+              <span>Withdraw Chips</span>
+              <input type="number" id="wallet-withdraw-amt" min="1" max="100000" value="200" required />
+            </label>
+            <label>
+              <span>Demo Payout Mode</span>
+              <select id="wallet-withdraw-method">
+                <option value="Demo UPI">Demo UPI</option>
+                <option value="Demo Bank Account">Demo Bank Account</option>
+              </select>
+            </label>
+          </div>
+          <label class="wallet-note-label">
+            <span>Demo UPI / Account ID</span>
+            <input type="text" id="wallet-withdraw-dest" maxlength="48" placeholder="demo@upi" value="demo@upi" />
+          </label>
+          <button type="submit" id="btn-demo-withdraw" class="ctrl-btn gold-action wallet-submit-btn">WITHDRAW DEMO CHIPS</button>
+        </form>
+
+        <div id="wallet-status-msg" class="wallet-status-msg" role="status"></div>
+
+        <div class="wallet-history-wrap">
+          <h4>Recent Wallet Transactions</h4>
+          <div class="table-scroll wallet-tx-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Type</th>
+                  <th>Amount</th>
+                  <th>Balance</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="wallet-tx-body"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </div>
